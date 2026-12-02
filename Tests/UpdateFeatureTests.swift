@@ -1078,8 +1078,11 @@ enum UpdateFeatureTests {
         let holderDescriptor = open(fdHolder.path, O_RDWR | O_CREAT | O_TRUNC, 0o644)
         suite.expect(holderDescriptor >= 3, "fd probe holds a descriptor above stdio")
         do {
-            let probe = "{ /bin/echo leaked >&\(holderDescriptor); } 2>/dev/null; INHERITED=$?; "
-                + "{ /bin/echo stdio; } 2>/dev/null; STDIO=$?; "
+            // DetachedProcess already sends stderr to /dev/null. Redirecting
+            // these groups again lets sh borrow fd 10 to save stderr, which
+            // can look like inheritance when holderDescriptor itself is 10.
+            let probe = "{ /bin/echo leaked >&\(holderDescriptor); }; INHERITED=$?; "
+                + "{ /bin/echo stdio; }; STDIO=$?; "
                 + "/bin/echo \"$INHERITED $STDIO\" > \(UpdateInstallerSupport.shellSingleQuoted(fdReport.path))"
             let child = try DetachedProcess.spawn("/bin/sh", ["-c", probe])
             var reaped: Int32 = 0
